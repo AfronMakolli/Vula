@@ -1,0 +1,35 @@
+# The Compellio Registry API and a local test blockchain.
+# Start: docker compose up -d     Stop: docker compose down     Wipe everything: docker compose down -v
+#
+# Based on the example in github.com/compellio/DCAP.Web, with three changes:
+# - the API is on port 8080, as in the Getting Started guide (the example uses 6060)
+# - the blockchain is saved every 5 seconds, so a crash or power cut does not lose it
+# - both ports are open to this computer only: this Registry has no login, so whoever reaches it can change any licence
+name: vula-registry
+services:
+  registry-api:
+    image: ghcr.io/compellio/dcap-web:latest
+    depends_on: [ethereum]
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      # The default key is a publicly known test account, for the local chain only.
+      # For a live network, set these three in .env (see .env.example).
+      DCAP__PrivateKey: "${DCAP__PrivateKey:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
+      DCAP__BlockchainUrl: "${DCAP__BlockchainUrl:-http://ethereum:8545/}"
+      DCAP__BlockchainId: "${DCAP__BlockchainId:-31337}"
+      DCAP__UriPrefix: https://registry.example.com/
+      ASPNETCORE_ENVIRONMENT: Development # turns on http://localhost:8080/swagger
+    volumes: ["registry-data:/data"]
+
+  ethereum:
+    image: ghcr.io/foundry-rs/foundry:stable
+    entrypoint: ["anvil"]
+    command: ["--host", "0.0.0.0", "--state", "/state/anvil.json", "--state-interval", "5", "--preserve-historical-states"]
+    stop_grace_period: 30s
+    user: root
+    ports: ["127.0.0.1:8545:8545"]
+    volumes: ["anvil-state:/state"]
+
+volumes:
+  registry-data:
+  anvil-state:
